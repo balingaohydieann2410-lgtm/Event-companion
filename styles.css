@@ -433,3 +433,22 @@ th { font-weight: 600; color: var(--muted); }
 .setting-row:first-child { border-top: 0; }
 .setting-row .switch { margin: 0; flex-shrink: 0; }
 .detail b { word-break: break-word; }
+
+.scan-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  color: #fff;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.scan-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.scan-top .btn { background: #ffffff26; }
+.scan-body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+#my-qr-reader { width: 100%; border: 0 !important; }
+.scan-hint { margin: 14px 16px; text-align: center; color: #fff; }
+.scan-manual { margin: 0 16px 20px; }
+.scan-manual summary { text-align: center; cursor: pointer; color: #ffffffcc; }
+.scan-manual .row { margin-top: 10px; }
