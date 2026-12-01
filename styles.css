@@ -134,10 +134,45 @@ label {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   font-size: 13px;
   color: var(--muted);
 }
+
+.user-menu { position: relative; margin-left: auto; }
+.user-menu-toggle {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.user-menu-toggle:hover, .user-menu-toggle[aria-expanded="true"] { background: var(--bg); }
+.user-menu-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.user-menu-chevron { font-size: 12px; }
+.user-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  min-width: 140px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 6px 18px #0003;
+}
+.user-menu-dropdown[hidden] { display: none; }
+.user-menu-dropdown button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.user-menu-dropdown button:hover { background: var(--bg); }
 
 .menu-btn {
   display: none;
@@ -606,4 +641,27 @@ th { font-weight: 600; color: var(--muted); }
   .event-grid { grid-template-columns: minmax(0, 1fr); }
   .page.wide { padding: 14px; }
   .home-banner { padding: 18px; }
+}
+
+
+.event-card { padding: 0; overflow: hidden; margin: 10px 0; }
+.event-card > .event-row { margin: 0; padding: 16px; }
+.event-card { transition: box-shadow 0.3s; }
+.event-cover { display: block; width: 100%; max-height: 180px; object-fit: cover; }
+.card > .event-cover { margin: -16px -16px 12px; width: calc(100% + 32px); max-width: none; }
+.event-cover.preview { max-height: 220px; border-radius: 12px; margin: 0; width: 100%; }
+.modal-cover { border-radius: 12px; margin-bottom: 12px; max-height: 160px; }
+.image-preview { margin: 8px 0 4px; }
+.file-input { padding: 10px; }
+.notification.clickable { cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+.notification.clickable:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); }
+.view-hint { color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.decision { margin: 10px 0 0; font-weight: 600; }
+.decision.ok { color: #1a7f4b; }
+.decision.bad { color: #c0392b; }
+.decision.warn { color: #b9770e; }
+.flash { animation: flash 2.4s ease; }
+@keyframes flash {
+  0%, 60% { box-shadow: 0 0 0 3px var(--accent), 0 0 24px rgba(0, 120, 255, 0.35); }
+  100% { box-shadow: none; }
 }
