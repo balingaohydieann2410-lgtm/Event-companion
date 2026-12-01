@@ -5,6 +5,21 @@ const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep
 const CATEGORIES = ['Academic', 'Sports', 'Social', 'Workshop', 'Arts'];
 const COURSES = ['Student Council', 'CS/IT', 'CPE', 'BMMA', 'TM', 'HM', 'General', 'Criminology', 'BACOM', 'Psychology'];
 
+const STUDENT_COURSES = [
+  'BS in Computer Science',
+  'BS in Information Technology',
+  'BS in Computer Engineering',
+  'BS in Multimedia Arts',
+  'BS in Tourism Management',
+  'BS in Hospitality Management',
+  'BS in Criminology',
+  'BS in Management Accounting',
+  'BA in Communication',
+  'BS in Psychology',
+];
+
+const CLOCK_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
 function isoDate(offsetDays = 0) {
   return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
 }
@@ -228,6 +243,7 @@ const state = {
   calendarOffset: 0,
   ticketCounter: 100,
   tabs: {},
+  open: {},
   theme: 'system',
   notifications: [
     { to: 'student', text: 'Welcome to Campus Event Companion.', time: timestamp(), read: false },
@@ -397,6 +413,32 @@ const isArchiveTab = (key) => state.tabs[key] === 'archive';
 function setTab(key, value) {
   state.tabs[key] = value;
   render();
+}
+
+const openClass = (key) => (state.open[key] ? 'open' : '');
+
+function toggleOpen(key) {
+  state.open[key] = !state.open[key];
+  document.querySelectorAll('[data-open-key]').forEach((element) => {
+    if (element.dataset.openKey !== key) return;
+    element.classList.toggle('open', state.open[key]);
+    const head = element.querySelector(':scope > [aria-expanded]');
+    if (head) head.setAttribute('aria-expanded', String(state.open[key]));
+  });
+}
+
+function collapsible(key, headHtml, bodyHtml, extraClass = '') {
+  const open = Boolean(state.open[key]);
+  return `
+    <div class="collapsible ${extraClass} ${openClass(key)}" data-open-key="${key}">
+      <div class="collapsible-head" role="button" tabindex="0" aria-expanded="${open}"
+           onclick="toggleOpen('${key}')"
+           onkeydown="if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggleOpen('${key}'); }">
+        <div>${headHtml}</div>
+        <span class="chev" aria-hidden="true">&#9662;</span>
+      </div>
+      <div class="collapsible-body"><div class="collapsible-inner"><div class="collapsible-content">${bodyHtml}</div></div></div>
+    </div>`;
 }
 
 function toast(message) {
@@ -614,7 +656,7 @@ function logout() {
 
 const SIGNUP_FIELDS = {
   student: [
-    ['Full Name', 'text'], ['Student ID', 'text'], ['Course', 'text'],
+    ['Full Name', 'text'], ['Student ID', 'text'], ['Course', 'course'],
     ['School Email', 'email'], ['Password', 'password'], ['Confirm Password', 'password'],
   ],
   org: [
@@ -629,6 +671,16 @@ function signupField([label, type], index) {
   let input;
   if (type === 'textarea') {
     input = `<textarea id="${id}" rows="3"></textarea>`;
+  } else if (type === 'course') {
+    input = `
+      <div class="combo">
+        <input id="${id}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="course-list"
+               placeholder="Select or type your course"
+               onfocus="comboOpen(true)" oninput="comboOpen(false)" onkeydown="comboKey(event)" onblur="comboClose()">
+        <button type="button" class="combo-toggle" tabindex="-1" aria-label="Show courses"
+                onmousedown="event.preventDefault()" onclick="comboToggle()">&#9662;</button>
+        <ul id="course-list" class="combo-list" role="listbox"></ul>
+      </div>`;
   } else if (type === 'select') {
     input = `<select id="${id}">${COURSES.map((course) => `<option>${course}</option>`).join('')}</select>`;
   } else {
@@ -749,6 +801,7 @@ function render() {
   document.body.dataset.role = role;
 
   const content = pages[role][state.page]();
+  const isWidePage = state.page === 'map' || (role === 'student' && state.page === 'home');
   const unread = unreadCount();
 
   const links = NAV[role].map(([key, label]) => {
@@ -774,7 +827,7 @@ function render() {
           <b>${pageTitle}</b>
           <span class="user-chip">${avatar(user, 30)}${user.name}</span>
         </header>
-        <main class="page">${content}</main>
+        <main class="page ${isWidePage ? 'wide' : ''}">${content}</main>
       </div>
     </div>`;
 
@@ -799,18 +852,26 @@ function studentHome() {
   const orgChips = organizations.filter((org) => org.status === 'Approved').map((org) =>
     `<button class="chip" onclick="browseOrg('${org.name}')">${org.name}</button>`
   ).join('');
-  const upcoming = liveEvents().slice(0, 3).map((event) => eventRow(event, registerButton(event))).join('');
+  const upcoming = liveEvents().slice(0, 4).map((event) => eventRow(event, registerButton(event))).join('');
 
   return `
-    <h2>Welcome Back, ${firstName}!</h2>
-    <p>Find something exciting happening on campus.</p>
-    <h3 class="mt-lg">Categories</h3>
-    <div class="row mt-sm">${categoryChips}</div>
-    <h3 class="mt-lg">Browse by Organization</h3>
-    <div class="row mt-sm">${orgChips}</div>
-    <h3 class="mt-lg">Upcoming Events</h3>
-    ${upcoming}
-    <button class="btn secondary" onclick="browseCategory('All')">View all events</button>`;
+    <section class="home-banner">
+      <h2>Welcome Back, ${firstName}!</h2>
+      <p>Find something exciting happening on campus.</p>
+    </section>
+
+    <div class="home-grid">
+      <section>
+        <h3>Upcoming Events</h3>
+        ${upcoming}
+        <button class="btn secondary" onclick="browseCategory('All')">View all events</button>
+      </section>
+
+      <aside class="home-side">
+        <div class="card"><h3>Categories</h3><div class="row mt-sm">${categoryChips}</div></div>
+        <div class="card"><h3>Browse by Organization</h3><div class="row mt-sm">${orgChips}</div></div>
+      </aside>
+    </div>`;
 }
 
 function browseCategory(category) {
@@ -1089,8 +1150,11 @@ function orgCreateEvent() {
       <input id="new-title" value="${editing ? editing.title : ''}">
       <label for="new-date">Date</label>
       <input id="new-date" type="date" value="${editing ? editing.date : ''}">
-      <label for="new-time">Time</label>
-      <input id="new-time" type="time" value="${editing ? to24Hour(editing.time) : '09:00'}">
+      <label for="new-time-btn">Time</label>
+      <input id="new-time" type="hidden" value="${editing ? to24Hour(editing.time) : '09:00'}">
+      <button type="button" id="new-time-btn" class="time-btn" onclick="openClock()">
+        <span id="new-time-text">${editing ? editing.time : '9:00 AM'}</span>${CLOCK_ICON}
+      </button>
       <label for="new-venue">Venue</label>
       <select id="new-venue">${venueOptions}</select>
       <label for="new-room">Room or area (optional)</label>
@@ -1319,23 +1383,61 @@ function adminDashboard() {
     </div>`;
 }
 
+function orgEmail(org) {
+  return (org.orgId === 'ORG-ALPHA' ? 'org' : org.name.toLowerCase().replace(/[^a-z0-9]/g, '')) + EMAIL_DOMAIN;
+}
+
+function eventStatusLabel(event) {
+  if (event.cancelled) return 'Cancelled';
+  if (event.status === 'Live' || event.status === 'Archived') return event.status;
+  return reviewLabel(event);
+}
+
 function adminOrganizations() {
   return organizations.map((org, index) => {
     const isPending = org.status === 'Pending';
-    return `
-      <div class="card mt-sm">
-        <div class="row spread">
-          <h3>${org.name}</h3>
-          ${isPending ? '' : badge(org.status, statusTone(org.status))}
-        </div>
-        <p>${org.description || 'No description.'}</p>
-        <p class="mt-sm">${badge('Course: ' + org.course, 'info')} Org ID ${org.orgId} · ${org.members} members</p>
-        ${isPending ? `
-          <div class="row mt-sm">
-            <button class="btn success" onclick="setOrganizationStatus(${index}, 'Approved')">Approve</button>
-            <button class="btn danger" onclick="setOrganizationStatus(${index}, 'Rejected')">Reject</button>
-          </div>` : ''}
-      </div>`;
+    const list = events.filter((event) => event.orgId === org.orgId);
+    const listIds = list.map((event) => event.id);
+    const liveCount = list.filter((event) => event.status === 'Live' && !event.cancelled).length;
+    const pendingCount = list.filter((event) => event.status === 'Pending review').length;
+    const registered = registrations.filter((r) => listIds.includes(r.eventId)).length;
+
+    const head = `
+      <div class="row spread">
+        <h3>${org.name}</h3>
+        ${isPending ? '' : badge(org.status, statusTone(org.status))}
+      </div>
+      <p>${org.description || 'No description.'}</p>
+      <p class="mt-sm">${badge('Course: ' + org.course, 'info')} Org ID ${org.orgId} · ${org.members} members</p>
+      ${isPending ? `
+        <div class="row mt-sm">
+          <button class="btn success" onclick="event.stopPropagation(); setOrganizationStatus(${index}, 'Approved')">Approve</button>
+          <button class="btn danger" onclick="event.stopPropagation(); setOrganizationStatus(${index}, 'Rejected')">Reject</button>
+        </div>` : ''}`;
+
+    const details = [
+      ['Organization', org.name], ['Organization ID', org.orgId], ['Course', org.course],
+      ['Members', org.members], ['Status', org.status], ['Login email', orgEmail(org)],
+      ['Events', `${list.length} total · ${liveCount} live · ${pendingCount} pending`],
+      ['Registrations', registered],
+    ].map(([label, value]) => `<div class="detail"><p class="text-small">${label}</p><b>${value}</b></div>`).join('');
+
+    const eventRows = list.length
+      ? list.map((event) => `
+          <div class="org-event">
+            <div><b>${event.title}</b><p class="text-small">${event.date} · ${event.time} · ${event.venue}</p></div>
+            ${badge(eventStatusLabel(event), statusTone(eventStatusLabel(event)))}
+          </div>`).join('')
+      : '<p>No events yet.</p>';
+
+    const body = `
+      <h3>About</h3>
+      <p class="org-about">${org.description || 'No description.'}</p>
+      <div class="grid details-grid">${details}</div>
+      <h3>Events</h3>
+      <div class="org-events">${eventRows}</div>`;
+
+    return collapsible('org-' + org.orgId, head, body, 'card mt-sm org-card');
   }).join('');
 }
 
@@ -1510,15 +1612,33 @@ function appearanceSection() {
 }
 
 function securitySection() {
+  const dots = '•'.repeat(Math.min(Math.max(state.user.password.length, 8), 16));
+  const head = '<h3>Security</h3><p>Your password and sign-in protection.</p>';
+
+  const passwordRow = `
+    <div class="setting-row">
+      <div><b>Password</b><p class="password-dots">${dots}</p></div>
+      <button type="button" class="btn secondary" onclick="toggleOpen('change-password')">Change password</button>
+    </div>`;
+
   const form = `
-    <label for="password-old">Current password</label>
-    <input id="password-old" type="password" autocomplete="current-password">
-    <label for="password-new">New password</label>
-    <input id="password-new" type="password" autocomplete="new-password">
-    <label for="password-confirm">Confirm new password</label>
-    <input id="password-confirm" type="password" autocomplete="new-password">
-    <div class="mt-sm"><button class="btn" onclick="changePassword()">Update Password</button></div>`;
-  return settingsSection('Security', 'Use at least 8 characters, and don’t reuse a password from another site.', [form]);
+    <div class="collapsible ${openClass('change-password')}" data-open-key="change-password">
+      <div class="collapsible-body"><div class="collapsible-inner"><div class="collapsible-content">
+        <label for="password-old">Current password</label>
+        <input id="password-old" type="password" autocomplete="current-password">
+        <label for="password-new">New password</label>
+        <input id="password-new" type="password" autocomplete="new-password">
+        <label for="password-confirm">Confirm new password</label>
+        <input id="password-confirm" type="password" autocomplete="new-password">
+        <p class="mt-sm">Use at least 8 characters, and don’t reuse a password from another site.</p>
+        <div class="row mt-sm">
+          <button type="button" class="btn" onclick="changePassword()">Update Password</button>
+          <button type="button" class="btn secondary" onclick="toggleOpen('change-password')">Cancel</button>
+        </div>
+      </div></div></div>
+    </div>`;
+
+  return collapsible('security', head, passwordRow + form, 'card settings-card');
 }
 
 function accountSection() {
@@ -1578,8 +1698,185 @@ function changePassword() {
   if (newPassword !== confirmation) return toast('New passwords don’t match');
 
   state.user.password = newPassword;
+  state.open['change-password'] = false;
   toast('Password changed');
   render();
+}
+
+let comboIndex = -1;
+
+function comboInput() {
+  return $('#signup-2');
+}
+
+function comboMatches(showAll) {
+  const query = comboInput().value.trim().toLowerCase();
+  return showAll || !query ? STUDENT_COURSES : STUDENT_COURSES.filter((course) => course.toLowerCase().includes(query));
+}
+
+function comboOpen(showAll) {
+  const list = $('#course-list');
+  if (!list) return;
+  const matches = comboMatches(showAll);
+  comboIndex = -1;
+  list.innerHTML = matches.length
+    ? matches.map((course) =>
+        `<li role="option" data-course="${course}" onmousedown="comboPick(event)">${course}</li>`).join('')
+    : '<li class="combo-empty">No match. What you type will be used as your course.</li>';
+  list.classList.add('open');
+}
+
+function comboClose() {
+  const list = $('#course-list');
+  if (list) list.classList.remove('open');
+  comboIndex = -1;
+}
+
+function comboToggle() {
+  const list = $('#course-list');
+  if (list && list.classList.contains('open')) return comboClose();
+  comboInput().focus();
+  comboOpen(true);
+}
+
+function comboPick(event) {
+  event.preventDefault();
+  comboInput().value = event.currentTarget.dataset.course;
+  comboClose();
+}
+
+function comboKey(event) {
+  const list = $('#course-list');
+  const items = list ? [...list.querySelectorAll('li[data-course]')] : [];
+  if (event.key === 'Escape') return comboClose();
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!list.classList.contains('open')) return comboOpen(true);
+    if (!items.length) return;
+    comboIndex = (comboIndex + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((item, index) => item.classList.toggle('active', index === comboIndex));
+    items[comboIndex].scrollIntoView({ block: 'nearest' });
+  } else if (event.key === 'Enter' && comboIndex >= 0 && items[comboIndex]) {
+    event.preventDefault();
+    comboInput().value = items[comboIndex].dataset.course;
+    comboClose();
+  }
+}
+
+let clock = { hour: 9, minute: 0, period: 'AM', mode: 'hour' };
+let clockDragging = false;
+
+function openClock() {
+  const [hours24, minutes] = ($('#new-time').value || '09:00').split(':').map(Number);
+  clock = { hour: hours24 % 12 || 12, minute: minutes, period: hours24 >= 12 ? 'PM' : 'AM', mode: 'hour' };
+
+  openModal(`
+    <h3>Select time</h3>
+    <div class="clock-head">
+      <button type="button" id="clock-hour" class="clock-part" onclick="setClockMode('hour')"></button>
+      <span class="clock-colon">:</span>
+      <button type="button" id="clock-minute" class="clock-part" onclick="setClockMode('minute')"></button>
+      <div class="clock-period">
+        <button type="button" id="clock-am" onclick="setClockPeriod('AM')">AM</button>
+        <button type="button" id="clock-pm" onclick="setClockPeriod('PM')">PM</button>
+      </div>
+    </div>
+    <div id="clock-wrap" class="clock-wrap"></div>
+    <p class="center mt-sm text-small" id="clock-hint"></p>
+    <div class="row mt-md" style="justify-content:flex-end">
+      <button type="button" class="btn secondary" onclick="closeModal()">Cancel</button>
+      <button type="button" class="btn" onclick="confirmClock()">OK</button>
+    </div>`);
+
+  const overlay = $('#modal-root .overlay');
+  if (overlay) overlay.removeAttribute('onclick');
+
+  const wrap = $('#clock-wrap');
+  wrap.addEventListener('pointerdown', clockDown);
+  wrap.addEventListener('pointermove', clockMove);
+  wrap.addEventListener('pointerup', clockUp);
+  wrap.addEventListener('pointercancel', clockUp);
+  drawClock();
+}
+
+function setClockMode(mode) {
+  clock.mode = mode;
+  drawClock();
+}
+
+function setClockPeriod(period) {
+  clock.period = period;
+  drawClock();
+}
+
+function drawClock() {
+  const isHour = clock.mode === 'hour';
+  const angle = isHour ? (clock.hour % 12) * 30 : clock.minute * 6;
+  const radians = (angle * Math.PI) / 180;
+  const handX = 120 + 86 * Math.sin(radians);
+  const handY = 120 - 86 * Math.cos(radians);
+
+  const labels = Array.from({ length: 12 }, (_, slot) => {
+    const value = isHour ? (slot === 0 ? 12 : slot) : slot * 5;
+    if (value === (isHour ? clock.hour : clock.minute)) return '';
+    const slotRadians = (slot * 30 * Math.PI) / 180;
+    const x = 120 + 86 * Math.sin(slotRadians);
+    const y = 120 - 86 * Math.cos(slotRadians);
+    return `<text class="clock-label" x="${x}" y="${y}">${isHour ? value : String(value).padStart(2, '0')}</text>`;
+  }).join('');
+
+  const shown = isHour ? clock.hour : String(clock.minute).padStart(2, '0');
+  $('#clock-wrap').innerHTML = `
+    <svg class="clock-svg" viewBox="0 0 240 240">
+      <circle class="clock-face" cx="120" cy="120" r="116"/>
+      <line class="clock-hand" x1="120" y1="120" x2="${handX}" y2="${handY}"/>
+      <circle class="clock-center" cx="120" cy="120" r="4"/>
+      <circle class="clock-knob" cx="${handX}" cy="${handY}" r="19"/>
+      ${labels}
+      <text class="clock-label on" x="${handX}" y="${handY}">${shown}</text>
+    </svg>`;
+
+  $('#clock-hour').textContent = String(clock.hour).padStart(2, '0');
+  $('#clock-minute').textContent = String(clock.minute).padStart(2, '0');
+  $('#clock-hour').classList.toggle('on', isHour);
+  $('#clock-minute').classList.toggle('on', !isHour);
+  $('#clock-am').classList.toggle('on', clock.period === 'AM');
+  $('#clock-pm').classList.toggle('on', clock.period === 'PM');
+  $('#clock-hint').textContent = isHour ? 'Tap or drag on the clock to set the hour.' : 'Now set the minutes.';
+}
+
+function clockPick(event) {
+  const rect = $('#clock-wrap').getBoundingClientRect();
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+  const angle = (((Math.atan2(dx, -dy) * 180) / Math.PI) + 360) % 360;
+  if (clock.mode === 'hour') clock.hour = Math.round(angle / 30) % 12 || 12;
+  else clock.minute = Math.round(angle / 6) % 60;
+  drawClock();
+}
+
+function clockDown(event) {
+  clockDragging = true;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  clockPick(event);
+}
+
+function clockMove(event) {
+  if (clockDragging) clockPick(event);
+}
+
+function clockUp() {
+  if (!clockDragging) return;
+  clockDragging = false;
+  if (clock.mode === 'hour') setClockMode('minute');
+}
+
+function confirmClock() {
+  const hours = (clock.hour % 12) + (clock.period === 'PM' ? 12 : 0);
+  const value = `${String(hours).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`;
+  $('#new-time').value = value;
+  $('#new-time-text').textContent = to12Hour(value);
+  closeModal();
 }
 
 let campusMap = null;
@@ -1588,30 +1885,37 @@ function renderMapPage() {
   return `
     <h2>Campus Map</h2>
     <p>Pick a location to zoom in and drop a pin on it. For rooms inside a building, the floor lights up. Drag to rotate, pinch or scroll to zoom.</p>
-    <div class="row start mt-sm">
-      <div class="card grow-map">
-        <div id="campus-map" class="map-canvas"></div>
-        <div class="row mt-sm">
-          <button class="btn secondary" onclick="pickLocation('')">Overview</button>
-          <button class="btn secondary" onclick="campusMap && campusMap.topDown()">Top-down</button>
-          <button class="btn secondary" id="rotate-btn" onclick="campusMap && campusMap.toggleRotate()">Auto-rotate</button>
-        </div>
+
+    <div class="card mt-sm">
+      <div id="campus-map" class="map-canvas"></div>
+      <div class="row mt-sm">
+        <button class="btn secondary" onclick="pickLocation('')">Overview</button>
+        <button class="btn secondary" onclick="campusMap && campusMap.topDown()">Top-down</button>
+        <button class="btn secondary" id="rotate-btn" onclick="campusMap && campusMap.toggleRotate()">Auto-rotate</button>
       </div>
-      <div class="card grow-side" id="map-sidebar">${renderMapSidebar()}</div>
-    </div>`;
+    </div>
+
+    <section class="card mt-sm">
+      <h3>Locations</h3>
+      <div id="map-locations" class="location-grid">${renderLocationCards()}</div>
+    </section>
+
+    <section class="card mt-sm" id="map-events">${renderMapEvents()}</section>`;
 }
 
-function renderMapSidebar() {
+function renderLocationCards() {
+  return locations.map((place) => `
+    <div class="card location-card ${place.name === state.selectedLocation ? 'active' : ''}" onclick="pickLocation('${place.name}')">
+      <b>${place.name}</b><p>${place.building}</p>
+    </div>`).join('');
+}
+
+function renderMapEvents() {
   const selected = locations.find((place) => place.name === state.selectedLocation);
   const shown = selected ? liveEvents().filter((event) => findLocation(event) === selected) : liveEvents();
 
-  const cards = locations.map((place) => `
-    <div class="card location-card ${place === selected ? 'active' : ''}" onclick="pickLocation('${place.name}')">
-      <b>${place.name}</b><p>${place.building}</p>
-    </div>`).join('');
-
-  const eventList = shown.map((event) => `
-    <div class="mt-sm">
+  const tiles = shown.map((event) => `
+    <div class="map-event">
       <b>${event.title}</b>
       <p>${event.date} · ${event.time}</p>
       <p>${event.venue}</p>
@@ -1619,17 +1923,23 @@ function renderMapSidebar() {
     </div>`).join('');
 
   return `
-    <h3>Locations</h3>${cards}
-    <h3 class="mt-md">${selected ? 'Events at ' + selected.name : 'All Events'}</h3>
-    ${eventList || '<p>No events here yet.</p>'}
-    ${selected ? '<button class="btn secondary" onclick="pickLocation(\'\')">Show all</button>' : ''}`;
+    <div class="row spread">
+      <h3>${selected ? 'Events at ' + selected.name : 'All Events'}</h3>
+      ${selected ? '<button class="btn secondary" onclick="pickLocation(\'\')">Show all</button>' : ''}
+    </div>
+    <div class="event-grid">${tiles || '<p>No events here yet.</p>'}</div>`;
 }
 
 function pickLocation(name) {
   state.selectedLocation = name;
-  const sidebar = $('#map-sidebar');
-  if (sidebar) sidebar.innerHTML = renderMapSidebar();
+  const locationGrid = $('#map-locations');
+  const eventsBox = $('#map-events');
+  if (locationGrid) locationGrid.innerHTML = renderLocationCards();
+  if (eventsBox) eventsBox.innerHTML = renderMapEvents();
   if (campusMap) campusMap.focus(name);
+
+  const mapBox = $('#campus-map');
+  if (name && mapBox) mapBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function showEventOnMap(eventId) {
